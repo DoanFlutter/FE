@@ -1,93 +1,93 @@
 import 'dart:convert';
-
 import 'package:http/http.dart' as http;
-
 import '../../constants/api.dart';
 import '../../models/activity_model.dart';
+import '../../models/category_model.dart';
 import '../auth/auth_service.dart';
 
 class SessionExpired implements Exception {}
 
 class ActivityService {
-  static Future<Activity> getDetail(String id) async {
+  static Future<Map<String, String>> _headers() async {
     if (!await AuthService().isLoggedIn()) throw SessionExpired();
     final token = await AuthService().getAccessToken();
-    final response = await http.get(
-      Uri.parse(Api.getActivityById.replaceAll('{id}', Uri.encodeComponent(id))),
-      headers: {'Authorization': 'Bearer $token'},
-    ).timeout(const Duration(seconds: 10));
-    if (response.statusCode == 401) throw SessionExpired();
-    if (response.statusCode != 200) throw Exception('Không thể tải chi tiết hoạt động');
-    final body = jsonDecode(utf8.decode(response.bodyBytes));
-    return Activity.fromJson(Map<String, dynamic>.from(body['data'] ?? body));
+    if (token == null) throw SessionExpired();
+    return {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'};
   }
 
-  // Hai endpoint đăng ký cần đối chiếu router backend trước khi nghiệm thu.
-  static Future<void> changeRegistration(String id, {required bool cancel}) async {
-    if (!await AuthService().isLoggedIn()) throw SessionExpired();
-    final token = await AuthService().getAccessToken();
-    final response = await http.post(
-      Uri.parse('${Api.baseUrl}/registers${cancel ? "/cancel" : ""}'),
-      headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
-      body: jsonEncode({'activityId': id}),
-    ).timeout(const Duration(seconds: 10));
+  static dynamic _data(http.Response response) {
     if (response.statusCode == 401) throw SessionExpired();
     if (response.statusCode < 200 || response.statusCode >= 300) {
       String message = 'Thao tác thất bại (${response.statusCode})';
-      try { message = jsonDecode(utf8.decode(response.bodyBytes))['message']?.toString() ?? message; } catch (_) {}
+      try {
+        final raw = jsonDecode(utf8.decode(response.bodyBytes))['message'];
+        const messages = {
+          'Activity not found': 'Không tìm thấy hoạt động',
+          'Activity is not available for registration': 'Hoạt động không mở đăng ký',
+          'Registration deadline has passed': 'Đã hết hạn đăng ký',
+          'Already registered for this activity': 'Bạn đã đăng ký hoạt động này',
+          'Activity is full': 'Hoạt động đã đủ số lượng',
+          'Registration not found': 'Không tìm thấy đăng ký',
+          'Registration deadline must be before activity start time': 'Hạn đăng ký không hợp lệ',
+          'Internal server error': 'Máy chủ gặp lỗi. Vui lòng thử lại.',
+        };
+        message = messages[raw] ?? raw?.toString() ?? message;
+      } catch (_) {}
       throw Exception(message);
     }
+    return jsonDecode(utf8.decode(response.bodyBytes))['data'];
   }
 
-  static Future<List<Activity>> getActivities({
-    String? status,
-    String? search,
-    String? categoryId,
-  }) async {
-    if (!await AuthService().isLoggedIn()) throw SessionExpired();
-    final token = await AuthService().getAccessToken();
+  static Future<dynamic> _get(String url, [Map<String, String>? query]) async {
+    final response = await http.get(Uri.parse(url).replace(queryParameters: query), headers: await _headers()).timeout(const Duration(seconds: 10));
+    return _data(response);
+  }
 
-    final params = <String, String>{
-      if (status != null) 'status': status,
-      if (search != null && search.isNotEmpty) 'search': search,
-      if (categoryId != null) 'categoryId': categoryId,
-    };
+  static Future<List<Category>> getCategories() async {
+    final list = await _get(Api.categories) as List;
+    return list.map((e) => Category.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
 
-    final uri = Uri.parse(Api.getActivities)
-        .replace(queryParameters: params.isEmpty ? null : params);
+  static Future<Activity> getDetail(String id) async {
+    final raw = Map<String, dynamic>.from(await _get(Api.getActivityById.replaceAll('{id}', Uri.encodeComponent(id))));
+    return Activity.fromJson(raw);
+  }
 
-    final response = await http
-        .get(
-          uri,
-          headers: {
-            'Content-Type': 'application/json',
-            if (token != null) 'Authorization': 'Bearer $token',
-          },
-        )
+  static Future<List<Activity>> getMyActivities() async {
+    final rows = await _get(Api.myRegisters) as List;
+    final result = <Activity>[];
+    for (final r in rows) {
+      if (r['status'] != 'registered' || r['activity_id'] is! Map) continue;
+      result.add(await getDetail(r['activity_id']['_id'].toString()));
+    }
+    return result;
+  }
+
+  static Future<void> changeRegistration(String id, {required bool cancel}) async {
+    final headers = await _headers();
+    final response = await (cancel
+        ? http.delete(Uri.parse('${Api.registers}/${Uri.encodeComponent(id)}'), headers: headers)
+        : http.post(Uri.parse(Api.registers), headers: headers, body: jsonEncode({'activity_id': id})))
         .timeout(const Duration(seconds: 10));
-
-    if (response.statusCode == 401) {
-      throw SessionExpired();
-    }
-
-    if (response.statusCode != 200) {
-      throw Exception('Không thể tải hoạt động (${response.statusCode})');
-    }
-
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    final List list = decoded is List ? decoded : (decoded['data'] ?? []);
-
-    return list
-        .map((e) => Activity.fromJson(e as Map<String, dynamic>))
-        .toList();
+    _data(response);
   }
 
-  static Future<List<Activity>> getOngoingActivities() =>
-      getActivities(status: 'ongoing');
+  static Future<List<Activity>> getActivities({String? status, String? search, String? categoryId}) async {
+    final statuses = status == null ? ['ongoing', 'completed', 'cancelled'] : [status];
+    final result = <Activity>[];
+    for (final value in statuses) {
+      final list = await _get(Api.getActivities, {
+        'status': value,
+        if (search != null && search.isNotEmpty) 'search': search,
+        if (categoryId != null && categoryId.isNotEmpty) 'categoryId': categoryId,
+      }) as List;
+      result.addAll(list.map((e) => Activity.fromJson(Map<String, dynamic>.from(e))));
+    }
+    result.sort((a, b) => a.startTime.compareTo(b.startTime));
+    return result;
+  }
 
-  static Future<List<Activity>> getCompletedActivities() =>
-      getActivities(status: 'completed');
-
-  static Future<List<Activity>> getCancelledActivities() =>
-      getActivities(status: 'cancelled');
+  static Future<List<Activity>> getOngoingActivities() => getActivities(status: 'ongoing');
+  static Future<List<Activity>> getCompletedActivities() => getActivities(status: 'completed');
+  static Future<List<Activity>> getCancelledActivities() => getActivities(status: 'cancelled');
 }

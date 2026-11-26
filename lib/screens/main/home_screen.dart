@@ -110,7 +110,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                _buildOngoingList(),
+                _buildOngoingList(_activities.where((a) => !a.startTime.isAfter(DateTime.now())).toList()),
+                const SizedBox(height: 24),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: SectionHeader(title: 'Hoạt động sắp diễn ra', onSeeAll: () async {
+                    await Navigator.push(context, MaterialPageRoute(builder: (_) => const ActivityListScreen()));
+                    if (mounted) await _loadActivities();
+                  }),
+                ),
+                const SizedBox(height: 12),
+                _buildOngoingList(_activities.where((a) => a.startTime.isAfter(DateTime.now())).toList()),
               ],
             ),
           ),
@@ -119,7 +129,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildOngoingList() {
+  Widget _buildOngoingList(List<Activity> items) {
     if (_isLoading) {
       return const SizedBox(
         height: 330,
@@ -151,12 +161,12 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    if (_activities.isEmpty) {
+    if (items.isEmpty) {
       return const SizedBox(
         height: 120,
         child: Center(
           child: Text(
-            'Hiện chưa có hoạt động nào đang diễn ra',
+            'Hiện chưa có hoạt động phù hợp',
             style: TextStyle(color: AppTheme.secondaryTextColor),
           ),
         ),
@@ -176,10 +186,10 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView.separated(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           scrollDirection: Axis.horizontal,
-          itemCount: _activities.length,
+          itemCount: items.length,
           separatorBuilder: (_, __) => const SizedBox(width: 14),
           itemBuilder: (context, index) {
-            final activity = _activities[index];
+            final activity = items[index];
             return ActivityCard(
               activity: activity,
               onTap: () => openDetail(activity),

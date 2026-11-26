@@ -72,7 +72,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     }
   }
 
-  static const primaryColor = Color(0xFF1764C0);
+  static const primaryColor = Color(0xFF2563EB);
 
   String formatDateTime(DateTime date) {
     String two(int value) => value.toString().padLeft(2, '0');
@@ -260,7 +260,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
           child: SizedBox(
             height: 52,
             child: ElevatedButton(
-              onPressed: !busy && !loading && error == null && (canRegister || (isRegistered && activity.status == 'ongoing' && DateTime.now().isBefore(activity.startTime))) ? changeRegistration : null,
+              onPressed: !busy && !loading && error == null && (canRegister || (isRegistered && activity.status == 'ongoing')) ? changeRegistration : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: primaryColor,
                 foregroundColor: Colors.white,
@@ -273,7 +273,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
               ),
               child: Text(
                 busy ? 'Đang xử lý...' : isRegistered
-                    ? 'Hủy đăng ký'
+                    ? (activity.status == 'ongoing' ? 'Hủy đăng ký' : 'Đã đăng ký')
                     : canRegister
                     ? 'Đăng ký tham gia'
                     : 'Không thể đăng ký',

@@ -23,7 +23,7 @@ class AuthService {
         }),
       );
 
-      final body = jsonDecode(response.body);
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
 
       if (response.statusCode == 200) {
         final data = body['data'];
@@ -82,6 +82,53 @@ class AuthService {
     }
 
     return true;
+  }
+
+  Future<UserModel> fetchProfile() async {
+    final data = await _accountRequest('GET', Api.me);
+    return _saveUser(data);
+  }
+
+  Future<UserModel> updateProfile(String name, String email, String phone) async {
+    final data = await _accountRequest('PATCH', Api.me, {'full_name': name, 'email': email, 'phone': phone});
+    return _saveUser(data);
+  }
+
+  Future<UserModel> _saveUser(dynamic data) async {
+    final user = UserModel.fromJson(Map<String, dynamic>.from(data));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_userKey, jsonEncode(user.toJson()));
+    return user;
+  }
+
+  Future<void> changePassword(String current, String next) async {
+    await _accountRequest('POST', Api.changePassword, {'current_password': current, 'new_password': next});
+    await logout();
+  }
+
+  Future<dynamic> _accountRequest(String method, String url, [Map<String, String>? body]) async {
+    final token = await getAccessToken();
+    final request = http.Request(method, Uri.parse(url));
+    request.headers.addAll({'Authorization': 'Bearer $token', 'Content-Type': 'application/json'});
+    if (body != null) request.body = jsonEncode(body);
+    final client = http.Client();
+    try {
+      final response = await http.Response.fromStream(await client.send(request)).timeout(const Duration(seconds: 10));
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (response.statusCode == 401) throw Exception('Phiên đăng nhập đã hết hạn');
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        const messages = {'Incorrect password': 'Mật khẩu hiện tại không đúng', 'Invalid password': 'Mật khẩu không hợp lệ', 'Email already exists': 'Email đã tồn tại', 'Invalid profile information': 'Thông tin cá nhân không hợp lệ'};
+        throw Exception(messages[decoded['message']] ?? 'Không thể thực hiện yêu cầu');
+      }
+      return decoded['data'];
+    } finally { client.close(); }
+  }
+
+  Future<bool> logoutFromServer() async {
+    bool success = false;
+    try { await _accountRequest('POST', Api.logout); success = true; } catch (_) {}
+    await logout();
+    return success;
   }
 
   Future<void> logout() async {

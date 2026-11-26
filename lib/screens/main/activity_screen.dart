@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/activity_model.dart';
+import '../../models/category_model.dart';
 import '../../services/activities/activity_service.dart';
 import '../../widgets/common/load_state.dart';
 import '../auth/session_expired_screen.dart';
@@ -13,6 +14,8 @@ class ActivityListScreen extends StatefulWidget {
 }
 class _ActivityListScreenState extends State<ActivityListScreen> {
   List<Activity> activities = [];
+  List<Category> categories = [];
+  String statusFilter = '';
   String search = '', category = '';
   bool loading = true, failed = false;
   @override
@@ -20,11 +23,13 @@ class _ActivityListScreenState extends State<ActivityListScreen> {
   Future<void> load() async {
     setState(() { loading = true; failed = false; });
     try {
-      final result = await ActivityService.getActivities();
+      final result = widget.registeredOnly ? await ActivityService.getMyActivities() : await ActivityService.getActivities();
+      final loadedCategories = await ActivityService.getCategories();
       if (!mounted) return;
       setState(() {
         activities = result.where((a) => a.status != 'draft' && (!widget.registeredOnly || a.registered)).toList();
-        if (!activities.any((a) => a.categoryName == category)) category = '';
+        categories = loadedCategories;
+        if (!categories.any((c) => c.id == category)) category = '';
       });
     } on SessionExpired {
       if (mounted) await showExpiredSession(context);
@@ -36,15 +41,24 @@ class _ActivityListScreenState extends State<ActivityListScreen> {
   }
   @override
   Widget build(BuildContext context) {
-    final categories = {for (final a in activities) if (a.categoryName.isNotEmpty) a.categoryName};
-    final visible = activities.where((a) => (category.isEmpty || category == a.categoryName) && '${a.title} ${a.description}'.toLowerCase().contains(search.toLowerCase())).toList();
+    final visible = activities.where((a) => (category.isEmpty || category == a.categoryId) && (statusFilter.isEmpty || a.status == statusFilter) && '${a.title} ${a.description}'.toLowerCase().contains(search.toLowerCase())).toList();
     return Scaffold(
       appBar: AppBar(title: Text(widget.registeredOnly ? 'Hoạt động đã đăng ký' : 'Hoạt động')),
       body: Column(children: [
         Padding(padding: const EdgeInsets.all(16), child: TextField(onChanged: (v) => setState(() => search = v.trim()), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Tìm kiếm hoạt động...'))),
         SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
-          for (final name in ['', ...categories]) Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(name.isEmpty ? 'Tất cả' : name), selected: category == name, onSelected: (_) => setState(() => category = name))),
+          for (final c in [const Category(id: '', name: 'Tất cả'), ...categories]) Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(c.name), selected: category == c.id, onSelected: (_) => setState(() => category = c.id))),
         ])),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: DropdownButton<String>(
+          isExpanded: true, value: statusFilter,
+          items: const [
+            DropdownMenuItem(value: '', child: Text('Mọi trạng thái')),
+            DropdownMenuItem(value: 'ongoing', child: Text('Đang mở / sắp diễn ra')),
+            DropdownMenuItem(value: 'completed', child: Text('Đã kết thúc')),
+            DropdownMenuItem(value: 'cancelled', child: Text('Đã hủy')),
+          ],
+          onChanged: (v) => setState(() => statusFilter = v ?? ''),
+        )),
         Expanded(child: loading ? const Center(child: CircularProgressIndicator()) : failed ? LoadState(title: 'Đã có lỗi xảy ra', message: 'Không thể tải hoạt động.', icon: Icons.error_outline, onRetry: load) : visible.isEmpty ? LoadState(title: 'Không có dữ liệu', message: 'Chưa có hoạt động phù hợp.', icon: Icons.search_off, onRetry: load) : RefreshIndicator(onRefresh: load, child: ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(12), itemCount: visible.length,
           itemBuilder: (context, i) {

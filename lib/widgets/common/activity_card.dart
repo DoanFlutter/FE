@@ -114,9 +114,9 @@ class ActivityCard extends StatelessWidget {
               color: Colors.green,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Text(
-              'Đang diễn ra',
-              style: TextStyle(
+            child: Text(
+              activity.statusText,
+              style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
