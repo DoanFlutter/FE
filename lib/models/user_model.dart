@@ -17,7 +17,7 @@ class UserModel {
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
-      id: (json['id'] ?? '').toString(),
+      id: (json['id'] ?? json['_id'] ?? '').toString(),
       studentCode: (json['student_code'] ?? '').toString(),
       fullName: (json['full_name'] ?? '').toString(),
       email: (json['email'] ?? '').toString(),

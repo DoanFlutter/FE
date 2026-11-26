@@ -61,7 +61,7 @@ class ActivityCard extends StatelessWidget {
                       width: double.infinity,
                       height: 42,
                       child: ElevatedButton(
-                        onPressed: activity.registered ? null : onRegister,
+                        onPressed: activity.canRegister ? onRegister : null,
                         style: ElevatedButton.styleFrom(
                           elevation: 0,
                           backgroundColor: AppTheme.primaryColor,
@@ -73,7 +73,7 @@ class ActivityCard extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          activity.registered ? 'Đã đăng ký' : 'Đăng ký',
+                          activity.registered ? 'Đã đăng ký' : activity.canRegister ? 'Đăng ký' : 'Đã đóng đăng ký',
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),

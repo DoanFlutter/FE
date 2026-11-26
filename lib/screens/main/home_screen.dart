@@ -11,7 +11,10 @@ import '../../widgets/common/activity_card.dart';
 import '../../widgets/home/home_banner.dart';
 import '../../widgets/home/home_header.dart';
 import '../../widgets/home/section_header.dart';
-import '../auth/login_screen.dart';
+import '../auth/session_expired_screen.dart';
+import 'activity_detail_screen.dart';
+import 'activity_screen.dart';
+import 'notification_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -49,6 +52,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final data = await ActivityService.getOngoingActivities();
       if (!mounted) return;
       setState(() => _activities = data);
+    } on SessionExpired {
+      if (mounted) await showExpiredSession(context);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = 'Không thể tải hoạt động. Vui lòng thử lại.');
@@ -57,35 +62,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _logout() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Đăng xuất'),
-        content: const Text('Bạn có chắc chắn muốn đăng xuất không?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Đăng xuất', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
-    await AuthService().logout();
-
-    if (!mounted) return;
-
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false,
-    );
+  Future<void> openDetail(Activity activity) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activity: activity)));
+    if (mounted) await _loadActivities();
   }
 
   @override
@@ -109,17 +88,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: HomeHeader(
                           name: _user?.fullName ?? '',
                           studentId: _user?.studentCode ?? '',
+                          hasNotification: false,
+                          onNotificationTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen())),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        onPressed: _logout,
-                        tooltip: 'Đăng xuất',
-                        icon: const Icon(
-                          Icons.logout_rounded,
-                          color: AppTheme.textColor,
-                        ),
-                      ),
+
                     ],
                   ),
                 ),
@@ -133,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: SectionHeader(
                     title: 'Hoạt động đang diễn ra',
-                    onSeeAll: () {},
+                    onSeeAll: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const ActivityListScreen())); if (mounted) await _loadActivities(); },
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -209,8 +182,8 @@ class _HomeScreenState extends State<HomeScreen> {
             final activity = _activities[index];
             return ActivityCard(
               activity: activity,
-              onTap: () {},
-              onRegister: () {},
+              onTap: () => openDetail(activity),
+              onRegister: () => openDetail(activity),
             );
           },
         ),

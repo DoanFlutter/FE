@@ -6,12 +6,45 @@ import '../../constants/api.dart';
 import '../../models/activity_model.dart';
 import '../auth/auth_service.dart';
 
+class SessionExpired implements Exception {}
+
 class ActivityService {
+  static Future<Activity> getDetail(String id) async {
+    if (!await AuthService().isLoggedIn()) throw SessionExpired();
+    final token = await AuthService().getAccessToken();
+    final response = await http.get(
+      Uri.parse(Api.getActivityById.replaceAll('{id}', Uri.encodeComponent(id))),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 10));
+    if (response.statusCode == 401) throw SessionExpired();
+    if (response.statusCode != 200) throw Exception('Không thể tải chi tiết hoạt động');
+    final body = jsonDecode(utf8.decode(response.bodyBytes));
+    return Activity.fromJson(Map<String, dynamic>.from(body['data'] ?? body));
+  }
+
+  // Hai endpoint đăng ký cần đối chiếu router backend trước khi nghiệm thu.
+  static Future<void> changeRegistration(String id, {required bool cancel}) async {
+    if (!await AuthService().isLoggedIn()) throw SessionExpired();
+    final token = await AuthService().getAccessToken();
+    final response = await http.post(
+      Uri.parse('${Api.baseUrl}/registers${cancel ? "/cancel" : ""}'),
+      headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode({'activityId': id}),
+    ).timeout(const Duration(seconds: 10));
+    if (response.statusCode == 401) throw SessionExpired();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      String message = 'Thao tác thất bại (${response.statusCode})';
+      try { message = jsonDecode(utf8.decode(response.bodyBytes))['message']?.toString() ?? message; } catch (_) {}
+      throw Exception(message);
+    }
+  }
+
   static Future<List<Activity>> getActivities({
     String? status,
     String? search,
     String? categoryId,
   }) async {
+    if (!await AuthService().isLoggedIn()) throw SessionExpired();
     final token = await AuthService().getAccessToken();
 
     final params = <String, String>{
@@ -34,7 +67,7 @@ class ActivityService {
         .timeout(const Duration(seconds: 10));
 
     if (response.statusCode == 401) {
-      throw Exception('Phiên đăng nhập đã hết hạn');
+      throw SessionExpired();
     }
 
     if (response.statusCode != 200) {
