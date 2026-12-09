@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/auth/auth_service.dart';
 import '../../themes/app_theme.dart';
-import '../main/main_screen.dart';
+import 'auth_gate.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -66,7 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (context) => const MainScreen()),
+      MaterialPageRoute(builder: (context) => const AuthGate()),
     );
   }
 
@@ -139,7 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Mã sinh viên',
+                        'Mã đăng nhập',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -152,7 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       TextField(
                         controller: studentIdController,
                         decoration: const InputDecoration(
-                          hintText: 'Nhập mã sinh viên',
+                          hintText: 'Nhập mã đăng nhập',
                           prefixIcon: Icon(Icons.person_outline_rounded),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.all(Radius.circular(12)),
