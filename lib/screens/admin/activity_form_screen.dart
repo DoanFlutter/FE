@@ -1,4 +1,11 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
+import 'package:flutter_quill_delta_from_html/flutter_quill_delta_from_html.dart';
+import 'package:vsc_quill_delta_to_html/vsc_quill_delta_to_html.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:flutter_html/flutter_html.dart';
 import '../../models/activity_model.dart';
 import '../../models/category_model.dart';
 import '../../services/activities/activity_service.dart';
@@ -15,7 +22,106 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   final form = GlobalKey<FormState>();
   late final title = TextEditingController(text: widget.activity?.title ?? '');
   late final description = TextEditingController(text: widget.activity?.description ?? '');
-  late final content = TextEditingController(text: widget.activity?.content ?? '');
+  late final originalHtml = widget.activity?.content ?? '';
+  late final quill.QuillController content = makeEditor();
+  late final String initialDelta = jsonEncode(content.document.toDelta().toJson());
+  bool editorFallback = false;
+  bool pickingImage = false;
+  Uint8List? imageBytes;
+  String? imageName;
+
+  quill.QuillController makeEditor() {
+    final controller = quill.QuillController.basic();
+    if (originalHtml.trim().isEmpty) return controller;
+    try {
+      final source = RegExp(r'<[a-zA-Z][^>]*>').hasMatch(originalHtml)
+          ? originalHtml
+          : '<p>${const HtmlEscape().convert(originalHtml).replaceAll('\n', '<br>')}</p>';
+      final delta = HtmlToDelta().convert(source, transformTableAsEmbed: false);
+      final ops = delta.toJson();
+      if (ops.any((op) => op['insert'] is! String)) {
+        editorFallback = true;
+        return controller;
+      }
+      controller.document = quill.Document.fromJson(ops);
+    } catch (_) {
+      editorFallback = true;
+    }
+    return controller;
+  }
+
+  String get savedContent {
+    final ops = content.document.toDelta().toJson();
+    if (jsonEncode(ops) == initialDelta) return originalHtml;
+    return QuillDeltaToHtmlConverter(ops.map((e) => Map<String, dynamic>.from(e)).toList()).convert();
+  }
+
+  Future<void> pickImage() async {
+    if (saving || pickingImage) return;
+    setState(() => pickingImage = true);
+    try {
+      final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
+      if (file == null || !mounted) return;
+      if (await file.length() > 5 * 1024 * 1024) { if (mounted) message('Ảnh phải nhỏ hơn 5 MB'); return; }
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() { imageBytes = bytes; imageName = file.name; });
+    } catch (_) {
+      if (mounted) message('Không thể chọn ảnh. Vui lòng thử lại.');
+    } finally {
+      if (mounted) setState(() => pickingImage = false);
+    }
+  }
+
+  bool get validUrl {
+    final uri = Uri.tryParse(image.text.trim());
+    return uri != null && ['http', 'https'].contains(uri.scheme) && uri.host.isNotEmpty;
+  }
+
+  Widget imageField() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    const Text('Ảnh hoạt động', style: TextStyle(fontWeight: FontWeight.w600)),
+    const SizedBox(height: 8),
+    ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(height: 180, child: imageBytes != null
+      ? Image.memory(imageBytes!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: Text('Ảnh không hợp lệ')))
+      : validUrl ? Image.network(image.text.trim(), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: Text('Không thể tải ảnh từ URL')))
+      : Container(color: const Color(0xFFEAF2FF), child: const Icon(Icons.image_outlined, size: 52, color: Color(0xFF2563EB))))),
+    const SizedBox(height: 8),
+    OutlinedButton.icon(onPressed: saving || pickingImage ? null : pickImage, icon: const Icon(Icons.photo_library_outlined), label: Text(pickingImage ? 'Đang chọn...' : 'Chọn ảnh từ thiết bị')),
+    if (imageBytes != null) ...[
+      Text(imageName ?? 'Ảnh đã chọn'),
+      const Text('Ảnh sẽ được tải lên Cloudinary khi lưu.'),
+      TextButton(onPressed: saving ? null : () => setState(() { imageBytes = null; imageName = null; }), child: const Text('Bỏ ảnh đã chọn / sử dụng URL')),
+    ],
+    TextFormField(controller: image, enabled: !saving && imageBytes == null, keyboardType: TextInputType.url,
+      decoration: const InputDecoration(labelText: 'Hoặc URL ảnh từ web'),
+      onChanged: (_) => setState(() {}),
+      validator: (_) => imageBytes == null && image.text.trim().isNotEmpty && !validUrl ? 'Nhập URL ảnh HTTP hoặc HTTPS hợp lệ' : null),
+    const SizedBox(height: 14),
+  ]);
+
+  Widget contentField() {
+    final editor = content;
+    // Capture the initial document before user edits.
+    final baseline = initialDelta;
+    if (editorFallback && jsonEncode(editor.document.toDelta().toJson()) == baseline) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Nội dung (giữ nguyên định dạng gốc)'),
+        Html(data: originalHtml),
+        const Text('Nội dung có thành phần chưa được trình soạn thảo hỗ trợ.'),
+        OutlinedButton(onPressed: () => setState(() => editorFallback = false), child: const Text('Thay bằng nội dung mới')),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Nội dung', style: TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 8),
+      Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE2E8F0))), child: Column(children: [
+        quill.QuillSimpleToolbar(controller: editor, config: const quill.QuillSimpleToolbarConfig(showFontFamily: false, showFontSize: false, showSearchButton: false, showCodeBlock: false, showListCheck: false, showSubscript: false, showSuperscript: false, showInlineCode: false, showColorButton: false, showBackgroundColorButton: false)),
+        const Divider(height: 1),
+        SizedBox(height: 250, child: quill.QuillEditor.basic(controller: editor, config: const quill.QuillEditorConfig(padding: EdgeInsets.all(12), placeholder: 'Nhập nội dung hoạt động...'))),
+      ])),
+      const SizedBox(height: 14),
+    ]);
+  }
   late final location = TextEditingController(text: widget.activity?.location ?? '');
   late final image = TextEditingController(text: widget.activity?.imageUrl ?? '');
   late final capacity = TextEditingController(text: widget.activity?.maxParticipants.toString() ?? '');
@@ -39,7 +145,7 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     finally { if (mounted) setState(() => loading = false); }
   }
   @override
-  void dispose() { for (final c in [title, description, content, location, image, capacity]) { c.dispose(); } super.dispose(); }
+  void dispose() { for (final c in [title, description, location, image, capacity]) { c.dispose(); } content.dispose(); super.dispose(); }
   String format(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}  ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   Future<void> pick(DateTime value, ValueChanged<DateTime> change) async {
     final date = await showDatePicker(context: context, initialDate: value, firstDate: DateTime(1900), lastDate: DateTime(2200));
@@ -50,17 +156,19 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   }
   void message(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   Future<void> save() async {
-    if (saving || !form.currentState!.validate()) return;
+    if (saving || pickingImage || !form.currentState!.validate()) return;
+    final html = savedContent;
+    if ((!editorFallback && content.document.toPlainText().trim().isEmpty && html != originalHtml) || html.trim().isEmpty) { message('Vui lòng nhập nội dung'); return; }
     if (!deadline.isBefore(start) || !start.isBefore(end)) { message('Hạn đăng ký phải trước giờ bắt đầu và giờ kết thúc phải sau giờ bắt đầu'); return; }
     setState(() => saving = true);
     try {
       await AdminActivityService.save({
-        'title': title.text.trim(), 'description': description.text.trim(), 'content': content.text.trim(),
-        'location': location.text.trim(), 'image_url': image.text.trim(), 'category_id': category,
+        'title': title.text.trim(), 'description': description.text.trim(), 'content': html,
+        'location': location.text.trim(), if (imageBytes == null) 'image_url': image.text.trim(), 'category_id': category,
         'max_participants': int.parse(capacity.text.trim()), 'status': status,
         'start_time': start.toUtc().toIso8601String(), 'end_time': end.toUtc().toIso8601String(),
         'registration_deadline': deadline.toUtc().toIso8601String(),
-      }, id: widget.activity?.id);
+      }, id: widget.activity?.id, imageBytes: imageBytes, imageName: imageName);
       if (mounted) Navigator.pop(context, true);
     } on SessionExpired { if (mounted) await showExpiredSession(context); }
     catch (e) { if (mounted) message(e.toString().replaceFirst('Exception: ', '')); }
@@ -80,9 +188,9 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
       const SizedBox(height: 14),
       if (categories.isEmpty) const Text('Chưa có danh mục. Cần tạo danh mục trong hệ thống trước.'),
       field(description, 'Mô tả ngắn', required: false, lines: 2),
-      field(content, 'Nội dung', lines: 5),
+      contentField(),
       field(location, 'Địa điểm'),
-      field(image, 'URL ảnh (Cloudinary)', required: false),
+      imageField(),
       TextFormField(controller: capacity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Số lượng tối đa'), validator: (v) {
         final n = int.tryParse(v?.trim() ?? '');
         return n == null || n < 1 || n < (widget.activity?.registeredCount ?? 0) ? 'Số lượng không hợp lệ' : null;
@@ -99,7 +207,7 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
         DropdownMenuItem(value: 'cancelled', child: Text('Đã hủy')),
       ], onChanged: (v) => status = v ?? 'draft'),
       const SizedBox(height: 24),
-      FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Đang lưu...' : 'Lưu hoạt động')),
+      FilledButton(onPressed: saving || pickingImage ? null : save, child: Text(saving ? 'Đang lưu...' : 'Lưu hoạt động')),
     ])),
   );
 }
