@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_html/flutter_html.dart';
 import '../../services/activities/activity_service.dart';
 import '../auth/session_expired_screen.dart';
 import 'registration_success_screen.dart';
@@ -213,28 +214,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                   ),
                   const SizedBox(height: 12),
                   if (activity.content.trim().isNotEmpty)
-                    // Html(
-                    //   data: activity.content,
-                    //   style: {
-                    //     'body': Style(
-                    //       margin: Margins.zero,
-                    //       padding: HtmlPaddings.zero,
-                    //       fontSize: FontSize(14),
-                    //       lineHeight: LineHeight(1.6),
-                    //     ),
-                    //   },
-                    // )
-                    Text(
-                      activity.content
-                          .replaceAll(RegExp(r'<[^>]*>'), ' ')
-                          .replaceAll(RegExp(r'\s+'), ' ')
-                          .trim(),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        height: 1.6,
-                        color: Color(0xFF555F70),
-                      ),
-                    )
+                    Html(data: activity.content)
                   else
                     const Text(
                       'Chưa có nội dung chi tiết.',
