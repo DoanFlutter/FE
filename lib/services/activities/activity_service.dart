@@ -5,7 +5,8 @@ import '../../models/activity_model.dart';
 import '../../models/category_model.dart';
 import '../auth/auth_service.dart';
 
-class SessionExpired implements Exception {}
+import '../auth/session_expired.dart';
+export '../auth/session_expired.dart';
 
 class ActivityService {
   static Future<Map<String, String>> _headers() async {
@@ -55,12 +56,9 @@ class ActivityService {
 
   static Future<List<Activity>> getMyActivities() async {
     final rows = await _get(Api.myRegisters) as List;
-    final result = <Activity>[];
-    for (final r in rows) {
-      if (r['status'] != 'registered' || r['activity_id'] is! Map) continue;
-      result.add(await getDetail(r['activity_id']['_id'].toString()));
-    }
-    return result;
+    final all = await getActivities();
+    final ids = rows.where((r) => r['status'] == 'registered' && r['activity_id'] is Map).map((r) => r['activity_id']['_id'].toString()).toSet();
+    return all.where((a) => ids.contains(a.id)).toList();
   }
 
   static Future<void> changeRegistration(String id, {required bool cancel}) async {

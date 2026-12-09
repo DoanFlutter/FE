@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../services/activities/activity_service.dart';
-import '../../services/notifications/local_notification_service.dart';
 import '../auth/session_expired_screen.dart';
 import 'registration_success_screen.dart';
 
@@ -53,7 +52,6 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     if (confirmed != true) { setState(() => busy = false); return; }
     try {
       await ActivityService.changeRegistration(activity.id, cancel: cancel);
-      try { await LocalNotificationService.addRegistration(activity.title, cancel: cancel); } catch (_) {}
       if (!mounted) return;
       await reload();
       if (!mounted) return;

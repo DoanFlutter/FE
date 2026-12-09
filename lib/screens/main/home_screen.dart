@@ -6,6 +6,7 @@ import '../../models/activity_model.dart';
 import '../../models/user_model.dart';
 import '../../services/activities/activity_service.dart';
 import '../../services/auth/auth_service.dart';
+import '../../services/notifications/notification_service.dart';
 import '../../themes/app_theme.dart';
 import '../../widgets/common/activity_card.dart';
 import '../../widgets/home/home_banner.dart';
@@ -26,6 +27,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<Activity> _activities = [];
   UserModel? _user;
+  bool _hasNotification = false;
   bool _isLoading = true;
   String? _error;
 
@@ -50,8 +52,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final data = await ActivityService.getOngoingActivities();
+      final unread = await NotificationService.unreadCount();
       if (!mounted) return;
-      setState(() => _activities = data);
+      setState(() { _activities = data; _hasNotification = unread > 0; });
     } on SessionExpired {
       if (mounted) await showExpiredSession(context);
     } catch (e) {
@@ -88,8 +91,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: HomeHeader(
                           name: _user?.fullName ?? '',
                           studentId: _user?.studentCode ?? '',
-                          hasNotification: false,
-                          onNotificationTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen())),
+                          hasNotification: _hasNotification,
+                          onNotificationTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen())); if (mounted) await _loadActivities(); },
                         ),
                       ),
 

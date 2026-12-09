@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/auth/auth_service.dart';
+import '../../services/auth/session_expired.dart';
+import '../auth/session_expired_screen.dart';
 import '../auth/login_screen.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
@@ -21,6 +23,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.')));
       Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
+    } on SessionExpired {
+      if (mounted) await showExpiredSession(context);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
     } finally { if (mounted) setState(() => busy = false); }

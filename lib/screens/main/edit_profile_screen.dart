@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../models/user_model.dart';
 import '../../services/auth/auth_service.dart';
+import '../../services/auth/session_expired.dart';
+import '../auth/session_expired_screen.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final UserModel user;
@@ -22,6 +24,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       await AuthService().updateProfile(name.text.trim(), email.text.trim(), phone.text.trim());
       if (mounted) Navigator.pop(context);
+    } on SessionExpired {
+      if (mounted) await showExpiredSession(context);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
     } finally { if (mounted) setState(() => busy = false); }

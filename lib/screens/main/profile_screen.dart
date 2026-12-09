@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../models/user_model.dart';
 import '../../services/auth/auth_service.dart';
+import '../../services/auth/session_expired.dart';
+import '../auth/session_expired_screen.dart';
 import '../auth/login_screen.dart';
 import 'activity_screen.dart';
 import 'settings_screen.dart';
@@ -23,6 +25,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final value = await AuthService().fetchProfile();
       if (mounted) setState(() => user = value);
+    } on SessionExpired {
+      if (mounted) await showExpiredSession(context);
     } catch (e) {
       final cached = await AuthService().getUser();
       if (mounted) setState(() { user = cached; error = e.toString().replaceFirst('Exception: ', ''); });

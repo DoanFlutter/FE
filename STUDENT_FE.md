@@ -1,5 +1,5 @@
-# Flutter sinh viên
-Sử dụng cùng BE branch feature/student-api-completion.
-API: /activities, /activities/:id, /categories, /registers/my, POST /registers (activity_id), DELETE /registers/:activityId, /auth/login, /auth/logout, GET/PATCH /auth/me, POST /auth/change-password.
-Thông báo đăng ký/hủy lưu local, không có push notification hay thông báo admin. Không sửa admin.
-Chưa chạy flutter analyze/emulator hoặc kiểm thử tích hợp MongoDB. Cấu hình baseUrl trong lib/constants/api.dart.
+# Student Flutter
+Run BE branch feature/student-api-completion together with this branch.
+Set API_URL using flutter run --dart-define=API_URL=http://10.0.2.2:5000/api (Android emulator). Other devices use the computer LAN IP.
+All student APIs: login/logout, GET/PATCH me, password change, categories, activities list/detail, registers/my, register/cancel, notifications list/unread count/read/read-all. Notifications now persisted in MongoDB, no push notifications.
+No admin UI. Flutter analysis and live MongoDB integration still require execution.

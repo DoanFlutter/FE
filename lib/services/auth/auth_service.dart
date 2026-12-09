@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../constants/api.dart';
 import '../../models/user_model.dart';
+import 'session_expired.dart';
 
 class AuthService {
   static const String _tokenKey = 'accessToken';
@@ -21,7 +22,7 @@ class AuthService {
           'password': password,
           'device': 'Flutter',
         }),
-      );
+      ).timeout(const Duration(seconds: 10));
 
       final body = jsonDecode(utf8.decode(response.bodyBytes));
 
@@ -113,9 +114,9 @@ class AuthService {
     if (body != null) request.body = jsonEncode(body);
     final client = http.Client();
     try {
-      final response = await http.Response.fromStream(await client.send(request)).timeout(const Duration(seconds: 10));
+      final response = await client.send(request).then(http.Response.fromStream).timeout(const Duration(seconds: 10));
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-      if (response.statusCode == 401) throw Exception('Phiên đăng nhập đã hết hạn');
+      if (response.statusCode == 401) throw SessionExpired();
       if (response.statusCode < 200 || response.statusCode >= 300) {
         const messages = {'Incorrect password': 'Mật khẩu hiện tại không đúng', 'Invalid password': 'Mật khẩu không hợp lệ', 'Email already exists': 'Email đã tồn tại', 'Invalid profile information': 'Thông tin cá nhân không hợp lệ'};
         throw Exception(messages[decoded['message']] ?? 'Không thể thực hiện yêu cầu');
