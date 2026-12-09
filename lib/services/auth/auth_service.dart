@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/api.dart';
 import '../../models/user_model.dart';
 import 'session_expired.dart';
+import '../socket/socket_service.dart';
 
 class AuthService {
   static const String _tokenKey = 'accessToken';
@@ -133,6 +134,7 @@ class AuthService {
   }
 
   Future<void> logout() async {
+    SocketService.instance.disconnect();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
     await prefs.remove(_userKey);

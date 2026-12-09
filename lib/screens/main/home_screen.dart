@@ -1,4 +1,6 @@
 import 'dart:ui';
+import 'dart:async';
+import '../../services/socket/socket_service.dart';
 
 import 'package:flutter/material.dart';
 
@@ -31,11 +33,23 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
   String? _error;
 
+  StreamSubscription<SocketEvent>? subscription;
   @override
   void initState() {
     super.initState();
+    subscription = SocketService.instance.events.listen((_) => refreshUnread());
     _loadUser();
     _loadActivities();
+  }
+
+  @override
+  void dispose() { subscription?.cancel(); super.dispose(); }
+
+  Future<void> refreshUnread() async {
+    try {
+      final count = await NotificationService.unreadCount();
+      if (mounted) setState(() => _hasNotification = count > 0);
+    } catch (_) {}
   }
 
   Future<void> _loadUser() async {
