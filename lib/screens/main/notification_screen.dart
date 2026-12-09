@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../services/socket/socket_service.dart';
 import '../../models/notification_model.dart';
 import '../../services/notifications/notification_service.dart';
 import '../../services/auth/session_expired.dart';
@@ -14,16 +16,25 @@ class _NotificationScreenState extends State<NotificationScreen> {
   List<NotificationModel> items = [];
   String filter = 'Tất cả';
   bool loading = true, failed = false, saving = false;
+  StreamSubscription<SocketEvent>? subscription;
+  int requestId = 0;
   @override
-  void initState() { super.initState(); load(); }
+  void initState() {
+    super.initState();
+    subscription = SocketService.instance.events.listen((_) => load());
+    load();
+  }
+  @override
+  void dispose() { subscription?.cancel(); super.dispose(); }
   Future<void> load() async {
+    final request = ++requestId;
     try {
       final result = await NotificationService.getAll();
-      if (mounted) setState(() { items = result; loading = false; failed = false; });
+      if (mounted && request == requestId) setState(() { items = result; loading = false; failed = false; });
     } on SessionExpired {
       if (mounted) await showExpiredSession(context);
     } catch (_) {
-      if (mounted) setState(() { failed = true; loading = false; });
+      if (mounted && request == requestId) setState(() { failed = true; loading = false; });
     }
   }
   Future<void> markRead(String? id) async {

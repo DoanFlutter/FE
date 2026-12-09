@@ -1,0 +1,2 @@
+# Realtime notifications
+Use matching BE PR 4. Install with flutter pub get. Socket connects to the origin of API_URL, not /api. JWT in handshake auth, reconnect triggers REST refresh. Notification:new shows snackbar; notification:changed refreshes read state. Existing database/API remain authoritative. Only foreground delivery; no FCM. Test with separate admin/student sessions, edit a registered activity, disconnect/reconnect, read notification, logout. No emulator run in this environment.
