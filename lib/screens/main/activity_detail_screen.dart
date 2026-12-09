@@ -1,14 +1,76 @@
 import 'package:flutter/material.dart';
-// import 'package:flutter_html/flutter_html.dart';
+import '../../services/activities/activity_service.dart';
+import '../auth/session_expired_screen.dart';
+import 'registration_success_screen.dart';
 
 import '../../models/activity_model.dart';
 
-class ActivityDetailScreen extends StatelessWidget {
+class ActivityDetailScreen extends StatefulWidget {
   final Activity activity;
 
   const ActivityDetailScreen({super.key, required this.activity});
 
-  static const primaryColor = Color(0xFF1764C0);
+  @override
+  State<ActivityDetailScreen> createState() => _ActivityDetailScreenState();
+}
+
+class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
+  late Activity activity = widget.activity;
+  bool busy = false;
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() { super.initState(); reload(); }
+
+  Future<void> reload() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final result = await ActivityService.getDetail(activity.id);
+      if (mounted) setState(() => activity = result);
+    } on SessionExpired {
+      if (mounted) await showExpiredSession(context);
+    } catch (_) {
+      if (mounted) setState(() => error = 'Không thể tải chi tiết hoạt động.');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> changeRegistration() async {
+    final cancel = activity.registered;
+    setState(() => busy = true);
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(cancel ? 'Hủy đăng ký' : 'Đăng ký tham gia'),
+      content: Text(cancel ? 'Bạn có chắc muốn hủy đăng ký hoạt động này?' : activity.title),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Quay lại')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Xác nhận')),
+      ],
+    ));
+    if (!mounted) return;
+    if (confirmed != true) { setState(() => busy = false); return; }
+    try {
+      await ActivityService.changeRegistration(activity.id, cancel: cancel);
+      if (!mounted) return;
+      await reload();
+      if (!mounted) return;
+      if (!cancel) {
+        final goBack = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => RegistrationSuccessScreen(title: activity.title)));
+        if (mounted && goBack == true) Navigator.pop(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã hủy đăng ký')));
+      }
+    } on SessionExpired {
+      if (mounted) await showExpiredSession(context);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  static const primaryColor = Color(0xFF2563EB);
 
   String formatDateTime(DateTime date) {
     String two(int value) => value.toString().padLeft(2, '0');
@@ -32,7 +94,7 @@ class ActivityDetailScreen extends StatelessWidget {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
       ),
-      body: SingleChildScrollView(
+      body: loading ? const Center(child: CircularProgressIndicator()) : error != null ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!), TextButton(onPressed: reload, child: const Text('Thử lại'))])) : SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -196,17 +258,7 @@ class ActivityDetailScreen extends StatelessWidget {
           child: SizedBox(
             height: 52,
             child: ElevatedButton(
-              onPressed: canRegister
-                  ? () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Chức năng đăng ký sẽ được kết nối API sau.',
-                          ),
-                        ),
-                      );
-                    }
-                  : null,
+              onPressed: !busy && !loading && error == null && (canRegister || (isRegistered && activity.status == 'ongoing')) ? changeRegistration : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: primaryColor,
                 foregroundColor: Colors.white,
@@ -218,8 +270,8 @@ class ActivityDetailScreen extends StatelessWidget {
                 elevation: 0,
               ),
               child: Text(
-                isRegistered
-                    ? 'Đã đăng ký'
+                busy ? 'Đang xử lý...' : isRegistered
+                    ? (activity.status == 'ongoing' ? 'Hủy đăng ký' : 'Đã đăng ký')
                     : canRegister
                     ? 'Đăng ký tham gia'
                     : 'Không thể đăng ký',

@@ -1,340 +1,85 @@
 import 'package:flutter/material.dart';
-
-import '../../mock/mock_activities.dart';
 import '../../models/activity_model.dart';
+import '../../models/category_model.dart';
+import '../../services/activities/activity_service.dart';
+import '../../widgets/common/load_state.dart';
+import '../auth/session_expired_screen.dart';
 import 'activity_detail_screen.dart';
 
 class ActivityListScreen extends StatefulWidget {
-  const ActivityListScreen({super.key});
-
+  final bool registeredOnly;
+  const ActivityListScreen({super.key, this.registeredOnly = false});
   @override
   State<ActivityListScreen> createState() => _ActivityListScreenState();
 }
-
 class _ActivityListScreenState extends State<ActivityListScreen> {
-  static const primaryColor = Color(0xFF1764C0);
-
-  String searchQuery = '';
-  String selectedCategory = 'Tất cả';
-
-  final List<String> categories = [
-    'Tất cả',
-    'Học thuật',
-    'Cuộc thi',
-    'Đoàn - Hội',
-  ];
-
-  List<Activity> get filteredActivities {
-    return mockActivities.where((activity) {
-      final matchSearch = activity.title.toLowerCase().contains(
-        searchQuery.toLowerCase(),
-      );
-
-      final matchCategory =
-          selectedCategory == 'Tất cả' ||
-          activity.categoryName == selectedCategory;
-
-      return matchSearch && matchCategory;
-    }).toList();
+  List<Activity> activities = [];
+  List<Category> categories = [];
+  String statusFilter = '';
+  String search = '', category = '';
+  bool loading = true, failed = false;
+  @override
+  void initState() { super.initState(); load(); }
+  Future<void> load() async {
+    setState(() { loading = true; failed = false; });
+    try {
+      final result = widget.registeredOnly ? await ActivityService.getMyActivities() : await ActivityService.getActivities();
+      final loadedCategories = await ActivityService.getCategories();
+      if (!mounted) return;
+      setState(() {
+        activities = result.where((a) => a.status != 'draft' && (!widget.registeredOnly || a.registered)).toList();
+        categories = loadedCategories;
+        if (!categories.any((c) => c.id == category)) category = '';
+      });
+    } on SessionExpired {
+      if (mounted) await showExpiredSession(context);
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
-
   @override
   Widget build(BuildContext context) {
-    final activities = filteredActivities;
-
+    final visible = activities.where((a) => (category.isEmpty || category == a.categoryId) && (statusFilter.isEmpty || a.status == statusFilter) && '${a.title} ${a.description}'.toLowerCase().contains(search.toLowerCase())).toList();
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FC),
-      appBar: AppBar(
-        title: const Text(
-          'Hoạt động',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-      ),
-      body: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-            color: Colors.white,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Khám phá hoạt động',
-                  style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Khám phá và tham gia những hoạt động thú vị dành cho sinh viên.',
-                  style: TextStyle(color: Colors.black54, height: 1.4),
-                ),
-                const SizedBox(height: 20),
-                TextField(
-                  onChanged: (value) {
-                    setState(() {
-                      searchQuery = value.trim();
-                    });
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Tìm kiếm hoạt động...',
-                    prefixIcon: const Icon(Icons.search),
-                    filled: true,
-                    fillColor: const Color(0xFFF3F5F9),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 42,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: categories.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final category = categories[index];
-                      final selected = category == selectedCategory;
-
-                      return ChoiceChip(
-                        label: Text(category),
-                        selected: selected,
-                        onSelected: (_) {
-                          setState(() {
-                            selectedCategory = category;
-                          });
-                        },
-                        selectedColor: const Color(0xFFDCEBFF),
-                        showCheckmark: false,
-                        side: BorderSide.none,
-                        labelStyle: TextStyle(
-                          color: selected ? primaryColor : Colors.black87,
-                          fontWeight: selected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: activities.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Không tìm thấy hoạt động phù hợp',
-                      style: TextStyle(color: Colors.black54),
-                    ),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Text(
-                        '${activities.length} hoạt động',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      ...activities.map(_buildActivityCard),
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActivityCard(Activity activity) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ActivityDetailScreen(activity: activity),
-              ),
-            );
+      appBar: AppBar(title: Text(widget.registeredOnly ? 'Hoạt động đã đăng ký' : 'Hoạt động')),
+      body: Column(children: [
+        Padding(padding: const EdgeInsets.all(16), child: TextField(onChanged: (v) => setState(() => search = v.trim()), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Tìm kiếm hoạt động...'))),
+        SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
+          for (final c in [const Category(id: '', name: 'Tất cả'), ...categories]) Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(c.name), selected: category == c.id, onSelected: (_) => setState(() => category = c.id))),
+        ])),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: DropdownButton<String>(
+          isExpanded: true, value: statusFilter,
+          items: const [
+            DropdownMenuItem(value: '', child: Text('Mọi trạng thái')),
+            DropdownMenuItem(value: 'ongoing', child: Text('Đang mở / sắp diễn ra')),
+            DropdownMenuItem(value: 'completed', child: Text('Đã kết thúc')),
+            DropdownMenuItem(value: 'cancelled', child: Text('Đã hủy')),
+          ],
+          onChanged: (v) => setState(() => statusFilter = v ?? ''),
+        )),
+        Expanded(child: loading ? const Center(child: CircularProgressIndicator()) : failed ? LoadState(title: 'Đã có lỗi xảy ra', message: 'Không thể tải hoạt động.', icon: Icons.error_outline, onRetry: load) : visible.isEmpty ? LoadState(title: 'Không có dữ liệu', message: 'Chưa có hoạt động phù hợp.', icon: Icons.search_off, onRetry: load) : RefreshIndicator(onRefresh: load, child: ListView.builder(
+          physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(12), itemCount: visible.length,
+          itemBuilder: (context, i) {
+            final a = visible[i];
+            return Card(color: Colors.white, elevation: 0, child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activity: a))); if (mounted) await load(); },
+              child: Padding(padding: const EdgeInsets.all(8), child: Row(children: [
+                ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(a.imageUrl, width: 84, height: 100, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 84, height: 100, child: Icon(Icons.image_outlined)))),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(a.registered ? 'Đã đăng ký' : a.statusText, style: TextStyle(color: a.status == 'ongoing' ? Colors.green : Colors.grey, fontWeight: FontWeight.w600, fontSize: 12)),
+                  Text(a.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(a.timeText, style: const TextStyle(fontSize: 12)),
+                  Text(a.location, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                ])), const Icon(Icons.chevron_right),
+              ])),
+            ));
           },
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
-                children: [
-                  Image.network(
-                    activity.imageUrl,
-                    width: double.infinity,
-                    height: 170,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      height: 170,
-                      color: const Color(0xFFE5EDF8),
-                      child: const Center(
-                        child: Icon(Icons.image_outlined, size: 48),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 12,
-                    right: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        activity.statusText,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: activity.status == 'ongoing'
-                              ? Colors.green
-                              : Colors.grey,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      activity.categoryName.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: primaryColor,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      activity.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        height: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.schedule_outlined,
-                          size: 17,
-                          color: Colors.grey,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            activity.timeText,
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 17,
-                          color: Colors.grey,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            activity.location,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const Divider(height: 1),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.people_outline,
-                          size: 17,
-                          color: primaryColor,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${activity.registeredCount}/${activity.maxParticipants}',
-                          style: const TextStyle(
-                            color: primaryColor,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                          ),
-                        ),
-                        const Spacer(),
-                        if (activity.registered)
-                          const Text(
-                            'Đã đăng ký',
-                            style: TextStyle(
-                              color: Colors.green,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          )
-                        else
-                          const Text(
-                            'Xem chi tiết',
-                            style: TextStyle(
-                              color: primaryColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.arrow_forward_ios,
-                          size: 13,
-                          color: primaryColor,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+        ))),
+      ]),
     );
   }
 }
