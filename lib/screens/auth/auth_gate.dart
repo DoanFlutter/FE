@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../services/auth/auth_service.dart';
 import '../../models/user_model.dart';
 import '../main/main_screen.dart';
@@ -10,6 +11,7 @@ class AuthGate extends StatefulWidget {
   @override
   State<AuthGate> createState() => _AuthGateState();
 }
+
 class _AuthGateState extends State<AuthGate> {
   late final Future<UserModel?> session = getSession();
   Future<UserModel?> getSession() async {
@@ -17,6 +19,7 @@ class _AuthGateState extends State<AuthGate> {
     if (!await auth.isLoggedIn()) return null;
     return auth.getUser();
   }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<UserModel?>(
     future: session,

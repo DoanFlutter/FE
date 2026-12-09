@@ -83,7 +83,9 @@ class Activity {
       case 'draft':
         return 'Bản nháp';
       case 'ongoing':
-        return startTime.isAfter(DateTime.now()) ? 'Sắp diễn ra' : 'Đang diễn ra';
+        return startTime.isAfter(DateTime.now())
+            ? 'Sắp diễn ra'
+            : 'Đang diễn ra';
       case 'completed':
         return 'Đã kết thúc';
       case 'cancelled':

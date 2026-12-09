@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../services/auth/auth_service.dart';
 import '../../services/auth/session_expired.dart';
 import '../../services/notifications/notification_service.dart';
@@ -34,9 +36,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       if (mounted && event.title != null) {
         final messenger = ScaffoldMessenger.of(context);
         messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(content: Text(event.title!), action: SnackBarAction(label: 'Xem', onPressed: () {
-          if (mounted) setState(() => currentIndex = 2);
-        })));
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(event.title!),
+            action: SnackBarAction(
+              label: 'Xem',
+              onPressed: () {
+                if (mounted) setState(() => currentIndex = 2);
+              },
+            ),
+          ),
+        );
       }
     });
     startSocket();
@@ -105,8 +115,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             label: 'Hoạt động',
           ),
           NavigationDestination(
-            icon: Badge(isLabelVisible: unread > 0, label: Text(unread > 99 ? '99+' : '$unread'), child: const Icon(Icons.notifications_outlined)),
-            selectedIcon: Badge(isLabelVisible: unread > 0, label: Text(unread > 99 ? '99+' : '$unread'), child: const Icon(Icons.notifications_rounded)),
+            icon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text(unread > 99 ? '99+' : '$unread'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text(unread > 99 ? '99+' : '$unread'),
+              child: const Icon(Icons.notifications_rounded),
+            ),
             label: 'Thông báo',
           ),
           NavigationDestination(

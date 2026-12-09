@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'dart:async';
+
 import '../../services/socket/socket_service.dart';
 
 import 'package:flutter/material.dart';
@@ -43,7 +44,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
-  void dispose() { subscription?.cancel(); super.dispose(); }
+  void dispose() {
+    subscription?.cancel();
+    super.dispose();
+  }
 
   Future<void> refreshUnread() async {
     try {
@@ -68,7 +72,10 @@ class _HomeScreenState extends State<HomeScreen> {
       final data = await ActivityService.getOngoingActivities();
       final unread = await NotificationService.unreadCount();
       if (!mounted) return;
-      setState(() { _activities = data; _hasNotification = unread > 0; });
+      setState(() {
+        _activities = data;
+        _hasNotification = unread > 0;
+      });
     } on SessionExpired {
       if (mounted) await showExpiredSession(context);
     } catch (e) {
@@ -80,7 +87,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> openDetail(Activity activity) async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activity: activity)));
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ActivityDetailScreen(activity: activity),
+      ),
+    );
     if (mounted) await _loadActivities();
   }
 
@@ -106,10 +118,17 @@ class _HomeScreenState extends State<HomeScreen> {
                           name: _user?.fullName ?? '',
                           studentId: _user?.studentCode ?? '',
                           hasNotification: _hasNotification,
-                          onNotificationTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen())); if (mounted) await _loadActivities(); },
+                          onNotificationTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const NotificationScreen(),
+                              ),
+                            );
+                            if (mounted) await _loadActivities();
+                          },
                         ),
                       ),
-
                     ],
                   ),
                 ),
@@ -123,21 +142,45 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: SectionHeader(
                     title: 'Hoạt động đang diễn ra',
-                    onSeeAll: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const ActivityListScreen())); if (mounted) await _loadActivities(); },
+                    onSeeAll: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ActivityListScreen(),
+                        ),
+                      );
+                      if (mounted) await _loadActivities();
+                    },
                   ),
                 ),
                 const SizedBox(height: 12),
-                _buildOngoingList(_activities.where((a) => !a.startTime.isAfter(DateTime.now())).toList()),
+                _buildOngoingList(
+                  _activities
+                      .where((a) => !a.startTime.isAfter(DateTime.now()))
+                      .toList(),
+                ),
                 const SizedBox(height: 24),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: SectionHeader(title: 'Hoạt động sắp diễn ra', onSeeAll: () async {
-                    await Navigator.push(context, MaterialPageRoute(builder: (_) => const ActivityListScreen()));
-                    if (mounted) await _loadActivities();
-                  }),
+                  child: SectionHeader(
+                    title: 'Hoạt động sắp diễn ra',
+                    onSeeAll: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ActivityListScreen(),
+                        ),
+                      );
+                      if (mounted) await _loadActivities();
+                    },
+                  ),
                 ),
                 const SizedBox(height: 12),
-                _buildOngoingList(_activities.where((a) => a.startTime.isAfter(DateTime.now())).toList()),
+                _buildOngoingList(
+                  _activities
+                      .where((a) => a.startTime.isAfter(DateTime.now()))
+                      .toList(),
+                ),
               ],
             ),
           ),
