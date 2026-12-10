@@ -1,9 +1,9 @@
 class Api {
-  // static const String baseUrl = String.fromEnvironment('API_URL', defaultValue: 'http://192.168.1.11:5000/api');
-  static const String baseUrl = String.fromEnvironment(
-    'API_URL',
-    defaultValue: 'http://localhost:5000/api',
-  );
+  static const String baseUrl = String.fromEnvironment('API_URL', defaultValue: 'http://192.168.1.11:5000/api');
+  // static const String baseUrl = String.fromEnvironment(
+  //   'API_URL',
+  //   defaultValue: 'http://localhost:5000/api',
+  // );
   // Auth
   static const String login = '$baseUrl/auth/login';
   static const String logout = '$baseUrl/auth/logout';

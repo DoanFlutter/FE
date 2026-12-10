@@ -92,12 +92,12 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
     }
   }
 
-  bool get validUrl {
-    final uri = Uri.tryParse(image.text.trim());
-    return uri != null &&
-        ['http', 'https'].contains(uri.scheme) &&
-        uri.host.isNotEmpty;
-  }
+  // bool get validUrl {
+  //   final uri = Uri.tryParse(image.text.trim());
+  //   return uri != null &&
+  //       ['http', 'https'].contains(uri.scheme) &&
+  //       uri.host.isNotEmpty;
+  // }
 
   Widget imageField() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -107,6 +107,7 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
         style: TextStyle(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
+
       ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: SizedBox(
@@ -118,12 +119,12 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                   errorBuilder: (_, __, ___) =>
                       const Center(child: Text('Ảnh không hợp lệ')),
                 )
-              : validUrl
+              : currentImageUrl.isNotEmpty
               ? Image.network(
-                  image.text.trim(),
+                  currentImageUrl,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) =>
-                      const Center(child: Text('Không thể tải ảnh từ URL')),
+                      const Center(child: Text('Không thể tải ảnh')),
                 )
               : Container(
                   color: const Color(0xFFEAF2FF),
@@ -135,37 +136,34 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
                 ),
         ),
       ),
+
       const SizedBox(height: 8),
+
       OutlinedButton.icon(
         onPressed: saving || pickingImage ? null : pickImage,
         icon: const Icon(Icons.photo_library_outlined),
-        label: Text(pickingImage ? 'Đang chọn...' : 'Chọn ảnh từ thiết bị'),
+        label: Text(
+          pickingImage
+              ? 'Đang chọn...'
+              : imageBytes != null || currentImageUrl.isNotEmpty
+              ? 'Thay đổi ảnh'
+              : 'Chọn ảnh từ thiết bị',
+        ),
       ),
+
       if (imageBytes != null) ...[
         Text(imageName ?? 'Ảnh đã chọn'),
-        const Text('Ảnh sẽ được tải lên Cloudinary khi lưu.'),
         TextButton(
-          onPressed: saving
+          onPressed: saving || pickingImage
               ? null
               : () => setState(() {
                   imageBytes = null;
                   imageName = null;
                 }),
-          child: const Text('Bỏ ảnh đã chọn / sử dụng URL'),
+          child: const Text('Bỏ ảnh vừa chọn'),
         ),
       ],
-      const SizedBox(height: 8),
-      TextFormField(
-        controller: image,
-        enabled: !saving && imageBytes == null,
-        keyboardType: TextInputType.url,
-        decoration: const InputDecoration(labelText: 'Hoặc URL ảnh từ web'),
-        onChanged: (_) => setState(() {}),
-        validator: (_) =>
-            imageBytes == null && image.text.trim().isNotEmpty && !validUrl
-            ? 'Nhập URL ảnh HTTP hoặc HTTPS hợp lệ'
-            : null,
-      ),
+
       const SizedBox(height: 14),
     ],
   );
@@ -241,9 +239,10 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   late final location = TextEditingController(
     text: widget.activity?.location ?? '',
   );
-  late final image = TextEditingController(
-    text: widget.activity?.imageUrl ?? '',
-  );
+  // late final image = TextEditingController(
+  //   text: widget.activity?.imageUrl ?? '',
+  // );
+  String get currentImageUrl => widget.activity?.imageUrl ?? '';
   late final capacity = TextEditingController(
     text: widget.activity?.maxParticipants.toString() ?? '',
   );
@@ -288,7 +287,7 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [title, description, location, image, capacity]) {
+    for (final c in [title, description, location, capacity]) {
       c.dispose();
     }
     content.dispose();
@@ -343,7 +342,6 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
           'description': description.text.trim(),
           'content': html,
           'location': location.text.trim(),
-          if (imageBytes == null) 'image_url': image.text.trim(),
           'category_id': category,
           'max_participants': int.parse(capacity.text.trim()),
           'status': status,

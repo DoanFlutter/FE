@@ -94,7 +94,7 @@ class _AdminScreenState extends State<AdminScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: summary(
-                              'Lượt đăng ký',
+                              'Đơn đăng ký',
                               items.fold<int>(
                                 0,
                                 (sum, a) => sum + a.registeredCount,
